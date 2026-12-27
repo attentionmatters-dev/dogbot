@@ -1,10 +1,10 @@
 name: CI
 
 # Binding checks for every push and pull request. The job "Checks" runs the
-# same entry point as the local checks (tools/check.sh): ruff, pytest, file
-# size, dependency scan (Trivy) and commit hygiene. Trivy is installed pinned
-# and checksum-verified (tools/install_tools.sh). Secret scanning (gitleaks)
-# runs here only. Third-party actions are pinned to commit SHAs with the
+# same entry point as the local checks (tools/check.sh), the quality gate of
+# docs/quality.md. Trivy, jscpd and actionlint are installed pinned and
+# checksum-verified (tools/install_tools.sh), the other Python tools come from uv.lock. Secret scanning
+# (gitleaks) runs here only, CodeQL in codeql.yml. Third-party actions are pinned to commit SHAs with the
 # version as a comment; Dependabot keeps them current.
 
 on:
@@ -63,11 +63,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the coverage of changed lines compares with origin/main
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies from lock file
         run: uv sync --locked
-      - name: Install pinned check tools (Trivy)
+      - name: Install pinned check tools (Trivy, jscpd, actionlint)
         run: |
           tools/install_tools.sh "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

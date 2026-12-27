@@ -16,6 +16,7 @@ GET /  ->  the chat UI (ADR-010), files in `static/`.
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
@@ -149,14 +150,16 @@ def create_app(
         if len(message) > limits.MAX_MESSAGE_CHARS:
             return error(413, f"Message longer than {limits.MAX_MESSAGE_CHARS} characters.")
         session_id = session_id or None  # an empty id starts a new conversation as well
-        history, trial = [], None
+        history: list[Any] = []
+        trial: float | None = None
         if session_id:
             try:
-                history = sessions.take(session_id)
+                stored = sessions.take(session_id)
             except Busy:
                 return error(409, "Balu is still answering the previous message.")
-            if history is None:
+            if stored is None:
                 return error(404, "Unknown or expired session; start without session_id.")
+            history = stored
             if sum(item.get("role") == "user" for item in history) >= limits.MAX_TURNS:
                 sessions.finish(session_id, None)
                 return trial_over()
@@ -188,7 +191,7 @@ def create_app(
             answer = await run_in_threadpool(agent.answer, history + turn, client)
             new_items = turn + answer.output
             spent = limits.cost(agent.model, answer.usage)
-        except Exception as exc:  # the model call failed; the session stays as it was
+        except Exception as exc:  # noqa: BLE001 the model call failed; the session stays as it was
             spent = 0.0
             log.error("model call failed: %s", type(exc).__name__)
             return error(502, "Balu cannot answer right now. Please try again later.")
@@ -234,6 +237,6 @@ def create_app(
 def __getattr__(name: str) -> Starlette:
     # `uvicorn dogbot.api:app` builds the app on first access, so importing stays cheap.
     if name == "app":
-        globals()["app"] = create_app()
-        return globals()["app"]
+        app = globals()["app"] = create_app()
+        return app
     raise AttributeError(name)

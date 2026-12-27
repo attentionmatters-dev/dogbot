@@ -1,6 +1,7 @@
 """Chat API (story 2.4) with a simulated model."""
 
 import threading
+from typing import Any
 from urllib.robotparser import RobotFileParser
 
 import pytest
@@ -17,9 +18,9 @@ REASONING = {"type": "reasoning", "encrypted_content": "x"}
 class FakeModel:
     def __init__(self, fail: bool = False):
         self.fail = fail
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def __call__(self, body: dict) -> tuple[dict, float]:
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
         self.requests.append(body)
         if self.fail:
             raise RuntimeError("HTTP 500: secret detail")
@@ -99,7 +100,7 @@ def test_parallel_message_on_a_busy_session_is_409() -> None:
     entered, release = threading.Event(), threading.Event()
 
     class SlowModel(FakeModel):
-        def __call__(self, body: dict) -> tuple[dict, float]:
+        def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
             entered.set()
             release.wait(5)
             return super().__call__(body)
@@ -131,7 +132,7 @@ def test_parallel_message_on_a_busy_session_is_409() -> None:
         {"Origin": "http://other.example", "Sec-Fetch-Site": "same-origin"},
     ],
 )
-def test_only_requests_from_the_chat_page_reach_the_model(headers: dict) -> None:
+def test_only_requests_from_the_chat_page_reach_the_model(headers: dict[str, Any]) -> None:
     model = FakeModel()
     api = client(model)
     for name, value in headers.items():

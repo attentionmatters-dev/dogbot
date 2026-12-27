@@ -3,6 +3,7 @@
 import json
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from evaluation import grounding, knowledge
 from evaluation.prompts import END
@@ -30,9 +31,9 @@ class FakeModel:
 
     def __init__(self, fail: str = ""):
         self.fail = fail
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def __call__(self, body: dict) -> tuple[dict, float]:
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
         self.requests.append(body)
         if "text" in body:
             variant = "with" if "Futterbeutel ist" in body["input"][1]["content"] else "without"

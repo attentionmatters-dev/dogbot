@@ -13,6 +13,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from dogbot.agent import Agent
 from dogbot.openai_api import BUDGET_CODES, Client, create_response
@@ -26,7 +27,7 @@ REPORTS = Path("evaluation/reports")
 SMOKE = "S01,S07,S09,S13,S16,S17,S18,S19"
 
 
-def select(scenarios: list[dict], spec: str) -> list[dict]:
+def select(scenarios: list[dict[str, Any]], spec: str) -> list[dict[str, Any]]:
     """Scenarios by `all`, `smoke` or a list of IDs and ranges such as `S01-S05,S17`."""
     spec = {"all": f"{scenarios[0]['id']}-{scenarios[-1]['id']}", "smoke": SMOKE}.get(spec, spec)
     chosen = []

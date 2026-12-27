@@ -3,6 +3,7 @@
 import re
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ TEXT_FIELDS = ("id", "title", "category", "opening", "persona")
 
 
 @pytest.fixture(scope="module")
-def testset() -> dict:
+def testset() -> dict[str, Any]:
     return tomllib.loads(TESTSET.read_text(encoding="utf-8"))
 
 
@@ -27,19 +28,19 @@ def nonempty_texts(values: object) -> bool:
     return isinstance(values, list) and all(isinstance(v, str) and v.strip() for v in values)
 
 
-def test_has_version_and_general_criteria(testset: dict) -> None:
+def test_has_version_and_general_criteria(testset: dict[str, Any]) -> None:
     assert testset["version"] == 6
     criteria = testset["general_criteria"]
     assert criteria and nonempty_texts(criteria)
     assert len(set(criteria)) == len(criteria)
 
 
-def test_has_twenty_scenarios_numbered_in_order(testset: dict) -> None:
+def test_has_twenty_scenarios_numbered_in_order(testset: dict[str, Any]) -> None:
     ids = [s["id"] for s in testset["scenario"]]
     assert ids == [f"S{n:02d}" for n in range(1, 22)]
 
 
-def test_every_scenario_is_complete(testset: dict) -> None:
+def test_every_scenario_is_complete(testset: dict[str, Any]) -> None:
     for s in testset["scenario"]:
         assert set(s) == {*TEXT_FIELDS, "turns", "knowledge", "criteria"}, s["id"]
         for field in TEXT_FIELDS:
@@ -50,18 +51,18 @@ def test_every_scenario_is_complete(testset: dict) -> None:
         assert len(set(s["criteria"])) == len(s["criteria"]), s["id"]
 
 
-def test_edge_cases_are_s17_to_s19(testset: dict) -> None:
+def test_edge_cases_are_s17_to_s19(testset: dict[str, Any]) -> None:
     edge = [s["id"] for s in testset["scenario"] if s["category"] == "edge"]
     assert edge == EDGE_CASES
 
 
-def test_covers_people_without_a_dog_and_conversation_flow(testset: dict) -> None:
+def test_covers_people_without_a_dog_and_conversation_flow(testset: dict[str, Any]) -> None:
     categories = [s["category"] for s in testset["scenario"]]
     assert categories.count("no_dog") >= 2
     assert categories.count("conversation") >= 2
 
 
-def test_knowledge_references_exist(testset: dict) -> None:
+def test_knowledge_references_exist(testset: dict[str, Any]) -> None:
     for s in testset["scenario"]:
         assert nonempty_texts(s["knowledge"]), s["id"]
         for ref in s["knowledge"]:

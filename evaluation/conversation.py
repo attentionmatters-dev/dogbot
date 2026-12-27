@@ -1,6 +1,7 @@
 """Play one scenario: Balu answers, a simulated user replies from the persona, then grade."""
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from dogbot.agent import Agent
 from dogbot.openai_api import Client, output_text
@@ -12,7 +13,7 @@ from .prompts import END, SIMULATED_USER
 
 @dataclass
 class Result:
-    scenario: dict
+    scenario: dict[str, Any]
     transcript: list[tuple[str, str]] = field(default_factory=list)
     balu_usage: Usage = field(default_factory=Usage)
     sim_usage: Usage = field(default_factory=Usage)
@@ -40,11 +41,15 @@ def simulated_user(persona: str, transcript: str, model: str, client: Client, us
 
 
 def converse(
-    scenario: dict, balu: Agent, client: Client, sim_model: str, result: Result | None = None
+    scenario: dict[str, Any],
+    balu: Agent,
+    client: Client,
+    sim_model: str,
+    result: Result | None = None,
 ) -> Result:
     """Play one scenario: the opening, then Balu and the simulated user in turn."""
     result = result or Result(scenario)
-    history: list = []
+    history: list[Any] = []
     message = scenario["opening"]
     for turn in range(scenario["turns"]):
         history.append({"role": "user", "content": message})
@@ -65,7 +70,7 @@ def converse(
 
 
 def play(
-    scenario: dict,
+    scenario: dict[str, Any],
     general: list[str],
     balu: Agent,
     client: Client,
@@ -79,7 +84,7 @@ def play(
         result.grades = grade(
             scenario, general, result.text(), grader_model, client, result.grader_usage
         )
-    except Exception as error:  # report the error and go on with the next scenario
+    except Exception as error:  # noqa: BLE001 report the error and go on with the next scenario
         result.error = f"{type(error).__name__}: {error}"[:300]
         result.grades = {cid: (False, "error") for cid in criteria(scenario, general)}
     return result

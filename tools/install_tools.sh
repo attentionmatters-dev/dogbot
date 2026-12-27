@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs the binary check tools in the versions pinned in
 # tools/tool-versions.env, each download verified against its pinned SHA-256.
-# Currently Trivy only (dependency vulnerability scan).
+# Trivy (dependency vulnerability scan), jscpd (duplicated code) and
+# actionlint (workflows).
 #
 # Usage: tools/install_tools.sh [install-dir]   (default: ~/.local/bin)
 #
@@ -39,4 +40,16 @@ if ! grep -qx "${TRIVY_SHA256}  ${trivy_tgz}" "$work/trivy_checksums.txt"; then
 fi
 tar -xzf "$work/$trivy_tgz" -C "$dest" trivy
 
+echo "== jscpd $JSCPD_VERSION"
+jscpd_tgz="jscpd-linux-x64-gnu-${JSCPD_VERSION}.tgz"
+fetch_verified "https://registry.npmjs.org/jscpd-linux-x64-gnu/-/${jscpd_tgz}" "$jscpd_tgz" "$JSCPD_SHA256"
+tar -xzf "$work/$jscpd_tgz" -C "$dest" --strip-components=2 package/bin/jscpd
+
+echo "== actionlint $ACTIONLINT_VERSION"
+actionlint_tgz="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+fetch_verified "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${actionlint_tgz}" "$actionlint_tgz" "$ACTIONLINT_SHA256"
+tar -xzf "$work/$actionlint_tgz" -C "$dest" actionlint
+
 "$dest/trivy" --version
+"$dest/jscpd" --version
+"$dest/actionlint" --version

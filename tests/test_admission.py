@@ -3,7 +3,10 @@
 import io
 import threading
 import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
+from typing import Any
 
 import pytest
 from dogbot import openai_api
@@ -20,7 +23,7 @@ class SlowModel(FakeModel):
         super().__init__()
         self.barrier = threading.Barrier(expected)
 
-    def __call__(self, body: dict) -> tuple[dict, float]:
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
         try:
             self.barrier.wait(0.5)
         except threading.BrokenBarrierError:
@@ -28,12 +31,12 @@ class SlowModel(FakeModel):
         return super().__call__(body)
 
 
-def at_once(model: FakeModel, count: int, **parts) -> list[int]:
+def at_once(model: FakeModel, count: int, **parts: Any) -> list[int]:
     """Status codes of simultaneous first messages, each from a new browser."""
     shared = api(model, **parts).app
     clients = [api(model) for _ in range(count)]
     for client in clients:
-        client._transport.app = shared
+        client._transport.app = shared  # type: ignore[attr-defined]
     with ThreadPoolExecutor(count) as pool:
         return sorted(r.status_code for r in pool.map(start, clients))
 
@@ -92,12 +95,12 @@ def test_every_response_carries_the_page_policy(path: str) -> None:
 def test_an_authentication_error_repeats_no_provider_text(
     monkeypatch: pytest.MonkeyPatch, status: int
 ) -> None:
-    def refuse(request, timeout):
+    def refuse(request: urllib.request.Request, timeout: float) -> None:
         text = b'{"error": {"code": "invalid_api_key", "message": "quoted text"}}'
-        raise urllib.error.HTTPError(openai_api.URL, status, "", {}, io.BytesIO(text))
+        raise urllib.error.HTTPError(openai_api.URL, status, "", Message(), io.BytesIO(text))
 
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    monkeypatch.setattr(openai_api.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
     with pytest.raises(RuntimeError) as caught:
         openai_api.create_response({})
     assert str(caught.value) == f"HTTP {status}: invalid_api_key"

@@ -1,6 +1,7 @@
 import datetime
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from openpyxl import Workbook
@@ -34,8 +35,9 @@ def test_clean_rejects_dates_and_tidies_text() -> None:
 
 def small_workbook(first_aid: str | None) -> Workbook:
     wb = Workbook()
+    assert wb.active is not None
     wb.active.title = "Instinkte"
-    sheets = {
+    sheets: dict[str, list[tuple[Any, ...]]] = {
         "Instinkte": [
             ("instinkt", "beschreibung", "hundesperspektive"),
             ("Jagdinstinkt", "B", "H"),
