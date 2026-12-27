@@ -31,6 +31,7 @@ What a tool can measure blocks the merge. The checks and thresholds come from th
 | Workflows, shell scripts | Any error, an action not pinned to a commit | actionlint, `tools/check_action_pins.py`, ShellCheck |
 | Container image | A failed smoke test | Workflow *Image* |
 
+- **Blocking** needs the ruleset `.github/rulesets/protect-main.json` in the repository settings; GitHub does not apply a change to the file by itself.
 - **Existing violations** are listed and the lists only get shorter: `tools/complexity-exceptions.txt`, and the mypy and ruff exceptions in `pyproject.toml`.
 - **A false alarm** is suppressed at the affected line with a reason. Lowering a threshold, switching off a check or adding to a list needs Philipp's approval.
 - **Gap:** the JavaScript of the chat page has no unit tests; its coverage is not measured.

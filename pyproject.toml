@@ -12,7 +12,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "actionlint-py>=1.7.12.25",
     "diff-cover>=12.0.0",
     "httpx2>=2.18.1",
     "mypy>=2.5.0",
@@ -50,15 +49,23 @@ select = ["E", "F", "W", "I", "B", "UP", "BLE"]
 
 [tool.mypy]
 strict = true
-files = ["app", "evaluation", "tests", "tools"]
+files = ["."]
 mypy_path = "app"
 explicit_package_bases = true
 
 # Modules with type errors from before the quality gate; the list only gets shorter.
 # A change to them starts a paid evaluation run, so they are typed with their next change.
 [[tool.mypy.overrides]]
-module = ["dogbot.agent", "dogbot.openai_api", "evaluation.grounding", "evaluation.grounding_report"]
-ignore_errors = true
+module = ["dogbot.agent", "dogbot.openai_api", "evaluation.grounding"]
+disable_error_code = ["type-arg"]
+
+[[tool.mypy.overrides]]
+module = "evaluation.grounding_report"
+disable_error_code = ["arg-type", "assignment"]
 
 [tool.coverage.run]
-source = ["app", "evaluation", "tools"]
+source = ["."] # so that new files count without being listed
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+include_namespace_packages = true

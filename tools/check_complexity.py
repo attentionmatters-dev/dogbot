@@ -55,14 +55,22 @@ def problems(measured: dict[str, int], exceptions: dict[str, int]) -> list[str]:
 
 
 def parse(report: str, root: Path) -> dict[str, int]:
-    """Functions above the limit from Ruff's JSON report, the highest value per name."""
+    """Functions above the limit from Ruff's JSON report.
+
+    A further function of the same name in a file gets a number (``run#2``), so
+    that an exception never covers more than one function.
+    """
     measured: dict[str, int] = {}
     for item in json.loads(report):
         match = MESSAGE.fullmatch(item["message"])
         if match is None:
             raise ValueError(f"unexpected Ruff message: {item['message']}")
         function = f"{Path(item['filename']).relative_to(root).as_posix()}::{match['name']}"
-        measured[function] = max(int(match["value"]), measured.get(function, 0))
+        name, number = function, 1
+        while name in measured:
+            number += 1
+            name = f"{function}#{number}"
+        measured[name] = int(match["value"])
     return measured
 
 

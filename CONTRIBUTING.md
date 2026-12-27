@@ -51,7 +51,7 @@ uvx pre-commit install
 uvx pre-commit run --all-files
 ```
 
-CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) and CodeQL run in CI only. The dependency scan needs Trivy and the duplicate check needs jscpd; install both pinned and checksum-verified with `tools/install_tools.sh` (without them, the two checks are skipped locally).
+CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) and CodeQL run in CI only. Trivy, jscpd and actionlint are installed pinned and checksum-verified with `tools/install_tools.sh`; without them, their checks are skipped locally.
 
 ## Supply chain and erosion checks
 

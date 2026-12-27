@@ -47,6 +47,10 @@
           {
             "context": "Secret scan",
             "integration_id": 15368
+          },
+          {
+            "context": "Image",
+            "integration_id": 15368
           }
         ]
       }

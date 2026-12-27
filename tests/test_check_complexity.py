@@ -50,3 +50,10 @@ def test_the_command_fails_for_new_complex_code(
     exceptions.write_text("a.py::f\n")
     assert main() == 1
     assert "expected" in capsys.readouterr().out
+
+
+def test_a_second_function_of_the_same_name_is_not_covered(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text(branches(LIMIT) + "\n\n" + branches(LIMIT))
+    measured = measure(tmp_path)
+    assert measured == {"a.py::f": LIMIT + 1, "a.py::f#2": LIMIT + 1}
+    assert len(problems(measured, {"a.py::f": LIMIT + 1})) == 1

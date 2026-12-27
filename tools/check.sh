@@ -4,12 +4,24 @@
 # Usage: tools/check.sh [revision-range]
 # The commit hygiene check covers the given range, by default origin/main..HEAD
 # when origin/main exists. Secret scanning (gitleaks) runs in CI only; the
-# dependency scan (Trivy) and the duplicate check (jscpd) are skipped locally
-# without their tool (tools/install_tools.sh). CodeQL runs in its own workflow.
+# dependency scan (Trivy), the duplicate check (jscpd) and actionlint are skipped
+# locally without their tool (tools/install_tools.sh). CodeQL runs in its own workflow.
 # The checks and thresholds implement the quality gate of the software factory
 # (docs/quality.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+need() { # tool
+  if command -v "$1" >/dev/null; then
+    return 0
+  fi
+  if [ "${CI:-}" = "true" ]; then
+    echo "::error::$1 is not installed; run tools/install_tools.sh" >&2
+    exit 1
+  fi
+  echo "Skipped: $1 is not installed (tools/install_tools.sh). CI runs the check."
+  return 1
+}
 
 base=""
 if git rev-parse --verify --quiet origin/main >/dev/null; then
@@ -40,21 +52,17 @@ if [ -n "$base" ]; then
 fi
 
 echo "== Duplicates (at most 3 %)"
-if command -v jscpd >/dev/null; then
-  jscpd --threshold 3 --format python,javascript,css,bash --reporters console,threshold \
-    app evaluation tests tools
-elif [ "${CI:-}" = "true" ]; then
-  echo "::error::jscpd is not installed; run tools/install_tools.sh" >&2
-  exit 1
-else
-  echo "Skipped: jscpd is not installed (tools/install_tools.sh). CI runs the check."
+if need jscpd; then
+  jscpd --threshold 3 --format python,javascript,css,bash --reporters console,threshold .
 fi
 
 echo "== Shell scripts (ShellCheck)"
 git ls-files -z '*.sh' | xargs -0 uv run shellcheck --external-sources --severity=warning
 
-echo "== Workflows (actionlint)"
-uv run actionlint
+echo "== Workflows (actionlint, with ShellCheck from uv.lock)"
+if need actionlint; then
+  uv run actionlint
+fi
 
 echo "== File size (300 lines)"
 python3 tools/check_file_size.py
