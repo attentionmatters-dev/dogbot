@@ -44,7 +44,7 @@ tools/check.sh   # run the same checks as CI (docs/quality.md, Quality gate)
 uv run ruff format .   # format
 ```
 
-Install the local hooks once per clone; they run `tools/check.sh` before every commit and check the commit message:
+Install the local hooks once per clone; they run `tools/check.sh` before every commit:
 
 ```
 uvx pre-commit install

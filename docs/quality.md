@@ -21,7 +21,7 @@ What a tool can measure blocks the merge. The checks and thresholds come from th
 
 | Check | Blocks on | Tool |
 | --- | --- | --- |
-| Tests, coverage | A failing test; less than 80 % of the changed lines covered | pytest, diff-cover |
+| Tests, coverage | A failing test; less than 80 % of the changed lines covered (not measured for `tools/public_write_guard.py` and `tools/strip_attribution.py`, which all projects share) | pytest, diff-cover |
 | Lint and format | Any violation, including a blanket `except` | ruff |
 | Types | Any error in strict mode | mypy |
 | Complexity | A function above 10 | ruff |
