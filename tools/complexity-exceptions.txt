@@ -1,4 +1,4 @@
-# Functions above complexity 10 from before the quality gate (tools/check_complexity.py).
+# Functions above complexity 10 from before the quality gate (docs/quality.md).
 # One per line: <path>::<function> <value>  # <reason>. The list only gets shorter;
 # a new entry relaxes the code quality standard and needs the owner's approval.
 app/dogbot/api.py::create_app 27  # contains the chat endpoint; split with its next change

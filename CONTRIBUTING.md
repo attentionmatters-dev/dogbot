@@ -44,21 +44,21 @@ tools/check.sh   # run the same checks as CI (docs/quality.md, Quality gate)
 uv run ruff format .   # format
 ```
 
-Install the local hooks once per clone; they run `tools/check.sh` before every commit and check the commit message:
+Install the local hooks once per clone; they run `tools/check.sh` before every commit:
 
 ```
 uvx pre-commit install
 uvx pre-commit run --all-files
 ```
 
-CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) and CodeQL run in CI only. Trivy, jscpd and actionlint are installed pinned and checksum-verified with `tools/install_tools.sh`; without them, their checks are skipped locally.
+CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) and CodeQL run in CI only. `tools/gate.sh` loads the shared quality gate in the version that `ci.yml` pins; Trivy, jscpd and actionlint are optional locally, without them their checks are skipped.
 
 ## Supply chain and erosion checks
 
-- **Dependencies:** Trivy scans `uv.lock`, including development dependencies, and fails on known high or critical vulnerabilities. Trivy's version and checksum are pinned in `tools/tool-versions.env`.
-- **GitHub Actions:** third-party actions are referenced by full commit SHA with the version as a comment (`uses: owner/action@<sha> # v1.2.3`); `tools/check_action_pins.py` fails otherwise. Workflows declare minimal `permissions` and check out without persisted credentials.
-- **Dependabot** opens one grouped pull request per ecosystem (uv, GitHub Actions) each week; Philipp merges it once CI is green.
-- **File size:** source files stay within 300 lines. An exception goes into `tools/file-size-exceptions.txt` with a reason.
+- **Dependencies:** Trivy scans `uv.lock`, including development dependencies, and fails on known high or critical vulnerabilities.
+- **GitHub Actions:** third-party actions are referenced by full commit SHA with the version as a comment (`uses: owner/action@<sha> # v1.2.3`); the quality gate fails otherwise. Workflows declare minimal `permissions` and check out without persisted credentials.
+- **Dependabot** opens one grouped pull request per ecosystem (uv, GitHub Actions, Docker) each week, new versions of the quality gate included; Philipp merges it once CI is green.
+- **File size:** source files stay within 300 lines. An exception goes into `tools/file-size-exceptions.txt` with its length and a reason.
 
 ## Commit identity and hygiene
 

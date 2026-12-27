@@ -17,22 +17,24 @@ A goal without an automated check is marked as a **gap**, with the story that cl
 
 ## Quality gate
 
-What a tool can measure blocks the merge. The checks and thresholds come from the code quality standard of the software factory; DogBot is its pilot. `tools/check.sh` runs all of them except CodeQL and the secret scan, locally and in the CI job *Checks*.
+What a tool can measure blocks the merge. The checks and thresholds come from the code quality standard of the software factory; they are shared by all projects in [quality-gate](https://github.com/attentionmatters-dev/quality-gate) and loaded in the version that `ci.yml` pins. `tools/check.sh` runs all of them except CodeQL and the secret scan, locally and in the CI job *Checks*.
 
 | Check | Blocks on | Tool |
 | --- | --- | --- |
-| Tests, coverage | A failing test; less than 80 % of the changed lines covered | pytest, diff-cover |
+| Tests, coverage | A failing test; less than 80 % of the changed lines covered (not measured for `tools/public_write_guard.py` and `tools/strip_attribution.py`, which all projects share) | pytest, diff-cover |
 | Lint and format | Any violation, including a blanket `except` | ruff |
 | Types | Any error in strict mode | mypy |
-| Complexity | A function above 10 | `tools/check_complexity.py` (ruff) |
+| Complexity | A function above 10 | ruff |
 | Duplicates | More than 3 % of the lines of code | jscpd |
 | Security analysis | A new finding of severity high or critical | CodeQL (`.github/workflows/codeql.yml`) |
 | Secrets, dependencies | Any secret; a known vulnerability of severity high or critical | gitleaks, Trivy |
-| Workflows, shell scripts | Any error, an action not pinned to a commit | actionlint, `tools/check_action_pins.py`, ShellCheck |
+| Workflows, shell scripts | Any error, an action not pinned to a commit | actionlint, ShellCheck, quality-gate |
+| File size | A source file above 300 lines | quality-gate |
+| Settings | A setting that switches a part of the gate off without a listed reason | quality-gate |
 | Container image | A failed smoke test | Workflow *Image* |
 
 - **Blocking** needs the ruleset `.github/rulesets/protect-main.json` in the repository settings; GitHub does not apply a change to the file by itself.
-- **Existing violations** are listed and the lists only get shorter: `tools/complexity-exceptions.txt`, and the mypy and ruff exceptions in `pyproject.toml`.
+- **Existing violations** are listed and the lists only get shorter: `tools/complexity-exceptions.txt` and `tools/gate-exceptions.txt` with the mypy and ruff exceptions in `pyproject.toml`.
 - **A false alarm** is suppressed at the affected line with a reason. Lowering a threshold, switching off a check or adding to a list needs Philipp's approval.
 - **Gap:** the JavaScript of the chat page has no unit tests; its coverage is not measured.
 
