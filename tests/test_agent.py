@@ -1,5 +1,7 @@
 """Agent core (story 2.3) with a simulated model."""
 
+from typing import Any
+
 from dogbot import prompt
 from dogbot.agent import Agent
 
@@ -10,9 +12,9 @@ REASONING = {"type": "reasoning", "encrypted_content": "x"}
 class FakeModel:
     def __init__(self, *texts: str):
         self.texts = list(texts)
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def __call__(self, body: dict) -> tuple[dict, float]:
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
         self.requests.append({**body, "input": list(body["input"])})
         text = self.texts.pop(0)
         message = {"type": "message", "content": [{"type": "output_text", "text": text}]}

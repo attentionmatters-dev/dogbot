@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the binary check tools in the versions pinned in
 # tools/tool-versions.env, each download verified against its pinned SHA-256.
-# Currently Trivy only (dependency vulnerability scan).
+# Trivy (dependency vulnerability scan) and jscpd (duplicated code).
 #
 # Usage: tools/install_tools.sh [install-dir]   (default: ~/.local/bin)
 #
@@ -39,4 +39,10 @@ if ! grep -qx "${TRIVY_SHA256}  ${trivy_tgz}" "$work/trivy_checksums.txt"; then
 fi
 tar -xzf "$work/$trivy_tgz" -C "$dest" trivy
 
+echo "== jscpd $JSCPD_VERSION"
+jscpd_tgz="jscpd-linux-x64-gnu-${JSCPD_VERSION}.tgz"
+fetch_verified "https://registry.npmjs.org/jscpd-linux-x64-gnu/-/${jscpd_tgz}" "$jscpd_tgz" "$JSCPD_SHA256"
+tar -xzf "$work/$jscpd_tgz" -C "$dest" --strip-components=2 package/bin/jscpd
+
 "$dest/trivy" --version
+"$dest/jscpd" --version

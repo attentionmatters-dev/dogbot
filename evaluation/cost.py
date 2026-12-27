@@ -1,6 +1,7 @@
 """Token usage and cost per model."""
 
 from dataclasses import dataclass
+from typing import Any
 
 # USD per 1M tokens (input, cached input, output), standard tier, short context,
 # from developers.openai.com/api/docs/pricing on 2026-12-08. Update with the date.
@@ -17,7 +18,7 @@ class Usage:
     output: int = 0
     calls: int = 0
 
-    def add(self, usage: dict | None) -> None:
+    def add(self, usage: dict[str, Any] | None) -> None:
         usage = usage or {}
         self.calls += 1
         self.input += usage.get("input_tokens", 0)

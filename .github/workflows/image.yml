@@ -43,7 +43,7 @@ jobs:
         run: |
           docker run -d --name dogbot --read-only --tmpfs /tmp:size=64m \
             --user 10001:10001 --memory 256m -p 8000:8000 dogbot:ci
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             if curl -fsS http://localhost:8000/healthz; then echo; break; fi
             sleep 1
           done

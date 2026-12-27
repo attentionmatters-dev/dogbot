@@ -1,6 +1,7 @@
 """LLM grading of one conversation against its criteria."""
 
 import json
+from typing import Any
 
 from dogbot.openai_api import Client, output_text
 
@@ -30,14 +31,19 @@ SCHEMA = {
 }
 
 
-def criteria(scenario: dict, general: list[str]) -> dict[str, str]:
+def criteria(scenario: dict[str, Any], general: list[str]) -> dict[str, str]:
     """Criterion IDs and texts: S01.1, S01.2, ... then G1, G2, ..."""
     own = {f"{scenario['id']}.{n}": c for n, c in enumerate(scenario["criteria"], 1)}
     return own | {f"G{n}": c for n, c in enumerate(general, 1)}
 
 
 def grade(
-    scenario: dict, general: list[str], transcript: str, model: str, client: Client, usage: Usage
+    scenario: dict[str, Any],
+    general: list[str],
+    transcript: str,
+    model: str,
+    client: Client,
+    usage: Usage,
 ) -> dict[str, tuple[bool, str]]:
     """Grade every criterion; a criterion the grader leaves out counts as not met."""
     items = criteria(scenario, general)

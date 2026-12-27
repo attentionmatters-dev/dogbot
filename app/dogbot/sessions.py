@@ -12,11 +12,12 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
 class Session:
-    history: list = field(default_factory=list)
+    history: list[Any] = field(default_factory=list)
     used: float = field(default_factory=time.monotonic)
     busy: bool = False
 
@@ -43,7 +44,7 @@ class Sessions:
             self._sessions[session_id] = Session()
             return session_id
 
-    def take(self, session_id: str) -> list | None:
+    def take(self, session_id: str) -> list[Any] | None:
         """A copy of the history for the next answer, or None if the session is unknown."""
         with self._lock:
             self._expire()
@@ -55,7 +56,7 @@ class Sessions:
             session.busy = True
             return list(session.history)
 
-    def finish(self, session_id: str, new_items: list | None) -> None:
+    def finish(self, session_id: str, new_items: list[Any] | None) -> None:
         """Append the turn (None if it failed) and release the session."""
         with self._lock:
             session = self._sessions.get(session_id)

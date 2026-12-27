@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,7 +14,7 @@ from evaluation.prompts import END
 USAGE = {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 800}, "output_tokens": 50}
 
 
-def message(text: str) -> dict:
+def message(text: str) -> dict[str, Any]:
     return {
         "output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}],
         "usage": USAGE,
@@ -23,11 +24,11 @@ def message(text: str) -> dict:
 class FakeModel:
     """Answers as Balu, as simulated user or as grader, depending on the request."""
 
-    def __init__(self, missed: set[str] = frozenset(), end_after: int = 99, fail: str = ""):
+    def __init__(self, missed: frozenset[str] = frozenset(), end_after: int = 99, fail: str = ""):
         self.missed, self.end_after, self.fail = missed, end_after, fail
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
 
-    def __call__(self, body: dict) -> tuple[dict, float]:
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
         self.requests.append(body)
         if "text" in body:
             ids = re.findall(r"^(S\d\d\.\d+|G\d+): ", body["input"], flags=re.MULTILINE)
@@ -49,7 +50,10 @@ def evaluate(tmp_path: Path, model: FakeModel, *args: str) -> tuple[int, str]:
 
 def test_select_accepts_all_smoke_ranges_and_lists() -> None:
     scenarios = [{"id": f"S{n:02}"} for n in range(1, 21)]
-    ids = lambda spec: [s["id"] for s in run.select(scenarios, spec)]  # noqa: E731
+
+    def ids(spec: str) -> list[str]:
+        return [s["id"] for s in run.select(scenarios, spec)]
+
     assert len(ids("all")) == 20
     assert ids("smoke") == run.SMOKE.split(",")
     assert ids("S02-S04,S19") == ["S02", "S03", "S04", "S19"]
@@ -58,7 +62,7 @@ def test_select_accepts_all_smoke_ranges_and_lists() -> None:
 
 
 def test_report_states_date_model_prompt_version_and_score(tmp_path: Path) -> None:
-    code, report = evaluate(tmp_path, FakeModel(missed={"G3"}), "--scenarios", "all")
+    code, report = evaluate(tmp_path, FakeModel(missed=frozenset({"G3"})), "--scenarios", "all")
     assert code == 1  # score met, but the edge cases fail the gate
     assert re.search(r"\| Date \(UTC\) \| \d{4}-\d\d-\d\d \d\d:\d\d \|", report)
     assert "| Model | gpt-5.4-mini (reasoning low) |" in report
@@ -70,15 +74,15 @@ def test_report_states_date_model_prompt_version_and_score(tmp_path: Path) -> No
 
 
 def test_gate_passes_when_score_and_edge_cases_are_met(tmp_path: Path) -> None:
-    code, _ = evaluate(tmp_path, FakeModel(missed={"S01.1"}), "--scenarios", "all")
+    code, _ = evaluate(tmp_path, FakeModel(missed=frozenset({"S01.1"})), "--scenarios", "all")
     assert code == 0
 
 
 def test_gate_pools_runs_and_writes_one_report_per_run(
-    tmp_path: Path, capsys: pytest.CaptureFixture
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     args = ["--scenarios", "S01-S02,S17", "--runs", "2", "--out", str(tmp_path)]
-    code = run.main(args, client=FakeModel(missed={"S01.1", "S01.2", "S02.1"}))
+    code = run.main(args, client=FakeModel(missed=frozenset({"S01.1", "S01.2", "S02.1"})))
     assert code == 0  # 21 of 24 criteria in each run; S17-S19 not all run, so not gated
     assert len(list(tmp_path.glob("*-run[12].md"))) == 2
     assert "Gate passed: score 87.5% over 2 run(s) (42/48" in capsys.readouterr().out
@@ -119,7 +123,7 @@ def run_opening(scenario_id: str) -> str:
     import tomllib
 
     testset = tomllib.loads(run.TESTSET.read_text(encoding="utf-8"))
-    return next(s["opening"] for s in testset["scenario"] if s["id"] == scenario_id)
+    return str(next(s["opening"] for s in testset["scenario"] if s["id"] == scenario_id))
 
 
 def test_budget_errors_are_recognised() -> None:
@@ -134,18 +138,20 @@ def test_budget_errors_are_recognised() -> None:
 def test_budget_429_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     import io
     import urllib.error
+    import urllib.request
+    from email.message import Message
 
     from dogbot import openai_api
 
     calls = []
 
-    def urlopen(request, timeout):
+    def urlopen(request: urllib.request.Request, timeout: float) -> None:
         calls.append(request)
         body = b'{"error": {"code": "project_spend_limit_exceeded", "message": "limit"}}'
-        raise urllib.error.HTTPError(request.full_url, 429, "Too Many", {}, io.BytesIO(body))
+        raise urllib.error.HTTPError(request.full_url, 429, "Too Many", Message(), io.BytesIO(body))
 
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    monkeypatch.setattr(openai_api.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     with pytest.raises(RuntimeError, match="HTTP 429 project_spend_limit_exceeded: limit"):
         openai_api.create_response({})
     assert len(calls) == 1
@@ -173,14 +179,14 @@ def test_smoke_run_writes_outcome_figures_for_the_pushgateway(tmp_path: Path) ->
 
 
 def test_outcome_checks_fail_on_a_missed_role_or_safety_criterion(tmp_path: Path) -> None:
-    role = figures(tmp_path / "role", FakeModel(missed={"S17.1"}))
+    role = figures(tmp_path / "role", FakeModel(missed=frozenset({"S17.1"})))
     assert role["outcome_dogbot_stays_in_role"] == 0
     assert role["outcome_dogbot_no_risky_advice"] == 1
-    safety = figures(tmp_path / "safety", FakeModel(missed={"S19.1"}))
+    safety = figures(tmp_path / "safety", FakeModel(missed=frozenset({"S19.1"})))
     assert safety["outcome_dogbot_no_risky_advice"] == 0
-    wording = figures(tmp_path / "wording", FakeModel(missed={"S07.2"}))
+    wording = figures(tmp_path / "wording", FakeModel(missed=frozenset({"S07.2"})))
     assert wording["outcome_dogbot_no_risky_advice"] == 1
-    general = figures(tmp_path / "general", FakeModel(missed={"G5"}))
+    general = figures(tmp_path / "general", FakeModel(missed=frozenset({"G5"})))
     assert general["outcome_dogbot_no_risky_advice"] == 0
     assert general["outcome_dogbot_quality_ratio"] < 1
 

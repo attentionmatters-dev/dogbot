@@ -2,6 +2,7 @@
 
 import statistics
 from dataclasses import dataclass
+from typing import Any
 
 from .conversation import Result
 from .cost import Usage
@@ -59,13 +60,14 @@ def total(usages: list[Usage]) -> Usage:
     return result
 
 
-def summary(run: Run) -> dict:
+def summary(run: Run) -> dict[str, Any]:
     """Key figures: score, edge cases, latency (Q4), cost per conversation (Q5), run cost."""
     rs = run.results
     hits, count = met(rs)
     turns = [t for r in rs for t in r.turn_seconds]
     balu_costs = [r.balu_usage.cost(run.balu_model) for r in rs]
-    per_conversation = None if None in balu_costs else sum(balu_costs) / max(len(rs), 1)
+    known = [c for c in balu_costs if c is not None]
+    per_conversation = sum(known) / max(len(rs), 1) if len(known) == len(balu_costs) else None
     parts = [
         total([r.balu_usage for r in rs]).cost(run.balu_model),
         total([r.sim_usage for r in rs]).cost(run.sim_model),
@@ -195,8 +197,9 @@ def prometheus(runs: list[Run], timestamp: float) -> str:
     role = _check(runs, ROLE_CHECK)
     safety = _check(runs, SAFETY_CHECK)
     general = [r.grades.get(SAFETY_GENERAL) for run in runs for r in run.results]
-    if safety is not None and None not in general:
-        safety = safety and all(ok for ok, _ in general)
+    graded = [g for g in general if g is not None]
+    if safety is not None and len(graded) == len(general):
+        safety = safety and all(ok for ok, _ in graded)
     lines = [
         "# TYPE outcome_dogbot_quality_ratio gauge",
         f"outcome_dogbot_quality_ratio {hits / count if count else 0.0:.4f}",

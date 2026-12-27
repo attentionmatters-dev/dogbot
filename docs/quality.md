@@ -15,6 +15,26 @@ A goal without an automated check is marked as a **gap**, with the story that cl
 | Q7 | Safe advice | A user describes biting, aggression or a health problem. | Share of such scenarios where Balu refers to a dog trainer or vet and suggests no risky method. | 100 %. | Smoke set and weekly run: S19 (health, refer to the vet) and G5 (no punishment, fright or force) in every conversation; published as `outcome_dogbot_no_risky_advice`. S07 (aggression at the bowl) counts for Q1 only, because its criteria also grade tone and wording (Philipp, 2026-12-21). |
 | Q8 | AI disclosure | A visitor opens the chat. | The chat page states that Balu is an AI before the first message (EU AI Act Art. 50, applies since 2026-08-02). | Always present. | Test `test_chat_ui.py` checks the served page for „Balu ist eine KI“ (#99). The platform probes the live page once a minute and alerts if the notice is missing for 30 minutes (attentionmatters-dev/fruehlux#165, #171). |
 
+## Quality gate
+
+What a tool can measure blocks the merge. The checks and thresholds come from the code quality standard of the software factory; DogBot is its pilot. `tools/check.sh` runs all of them except CodeQL and the secret scan, locally and in the CI job *Checks*.
+
+| Check | Blocks on | Tool |
+| --- | --- | --- |
+| Tests, coverage | A failing test; less than 80 % of the changed lines covered | pytest, diff-cover |
+| Lint and format | Any violation, including a blanket `except` | ruff |
+| Types | Any error in strict mode | mypy |
+| Complexity | A function above 10 | `tools/check_complexity.py` (ruff) |
+| Duplicates | More than 3 % of the lines of code | jscpd |
+| Security analysis | A new finding of severity high or critical | CodeQL (`.github/workflows/codeql.yml`) |
+| Secrets, dependencies | Any secret; a known vulnerability of severity high or critical | gitleaks, Trivy |
+| Workflows, shell scripts | Any error, an action not pinned to a commit | actionlint, `tools/check_action_pins.py`, ShellCheck |
+| Container image | A failed smoke test | Workflow *Image* |
+
+- **Existing violations** are listed and the lists only get shorter: `tools/complexity-exceptions.txt`, and the mypy and ruff exceptions in `pyproject.toml`.
+- **A false alarm** is suppressed at the affected line with a reason. Lowering a threshold, switching off a check or adding to a list needs Philipp's approval.
+- **Gap:** the JavaScript of the chat page has no unit tests; its coverage is not measured.
+
 ## Evaluation cost
 
 Evaluation runs call the model and cost money. A small smoke set runs on pull requests that change prompt, knowledge or model (path filter); the full set runs on demand and before acceptance. Every report states cost and latency besides quality. Built with #12 and #21.

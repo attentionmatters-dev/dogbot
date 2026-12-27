@@ -17,7 +17,9 @@ import secrets
 import threading
 import time
 from collections import OrderedDict, deque
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from typing import Any
 
 MAX_MESSAGE_CHARS = 1000
 MAX_BODY_BYTES = 8 * 1024
@@ -67,12 +69,19 @@ def client_ip(forwarded_for: str | None, peer: str | None) -> str:
 class RateLimit:
     """Sliding windows per IP plus a daily cap for the instance."""
 
-    def __init__(self, per_ip=PER_IP, per_day: int = PER_DAY, clock=time.monotonic, today=None):
+    def __init__(
+        self,
+        per_ip: tuple[tuple[int, int], ...] = PER_IP,
+        per_day: int = PER_DAY,
+        clock: Callable[[], float] = time.monotonic,
+        today: Callable[[], date] | None = None,
+    ):
         self.per_ip, self.per_day = per_ip, per_day
         self.clock = clock
         self.today = today or (lambda: datetime.now(UTC).date())
-        self._hits: OrderedDict[str, deque] = OrderedDict()
-        self._day, self._count = None, 0
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
+        self._day: date | None = None
+        self._count = 0
         self._lock = threading.Lock()
 
     def check(self, ip: str) -> int | None:
@@ -106,13 +115,17 @@ class RateLimit:
 class Trials:
     """New conversations per visitor in a sliding window."""
 
-    def __init__(self, limit=CONVERSATIONS_PER_IP, clock=time.monotonic):
+    def __init__(
+        self,
+        limit: tuple[int, int] = CONVERSATIONS_PER_IP,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.window, self.limit = limit
         self.clock = clock
-        self._starts: OrderedDict[str, deque] = OrderedDict()
+        self._starts: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = threading.Lock()
 
-    def _recent(self, key: str) -> deque:
+    def _recent(self, key: str) -> deque[float]:
         starts = self._starts.pop(key, deque())
         while starts and starts[0] <= self.clock() - self.window:
             starts.popleft()
@@ -141,24 +154,25 @@ class Trials:
                 starts.remove(start)
 
 
-def cost(model: str, usage: dict | None) -> float:
+def cost(model: str, usage: dict[str, Any] | None) -> float:
     """Cost of one model call in USD from the usage the API reports."""
     if model not in PRICES or not usage:
         return UNKNOWN_COST_USD
     price_in, price_cached, price_out = PRICES[model]
-    total = usage.get("input_tokens", 0)
-    cached = (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
-    output = usage.get("output_tokens", 0)
+    total: int = usage.get("input_tokens", 0)
+    cached: int = (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
+    output: int = usage.get("output_tokens", 0)
     return ((total - cached) * price_in + cached * price_cached + output * price_out) / 1e6
 
 
 class Budget:
     """Spend per UTC day for the whole instance; no model call once it is used up."""
 
-    def __init__(self, per_day: float = DAILY_BUDGET_USD, today=None):
+    def __init__(self, per_day: float = DAILY_BUDGET_USD, today: Callable[[], date] | None = None):
         self.per_day = per_day
         self.today = today or (lambda: datetime.now(UTC).date())
-        self._day, self._spent = None, 0.0
+        self._day: date | None = None
+        self._spent = 0.0
         self._reserved = 0.0  # running calls, across midnight
         self._lock = threading.Lock()
 

@@ -40,8 +40,7 @@ Requirements: [uv](https://docs.astral.sh/uv/), which installs the required Pyth
 
 ```
 uv sync          # install dependencies into .venv
-tools/check.sh   # run the same checks as CI: ruff, pytest, file size, action pins,
-                 # dependency scan, commit hygiene
+tools/check.sh   # run the same checks as CI (docs/quality.md, Quality gate)
 uv run ruff format .   # format
 ```
 
@@ -52,7 +51,7 @@ uvx pre-commit install
 uvx pre-commit run --all-files
 ```
 
-CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) runs in CI only. The dependency scan needs Trivy; install it pinned and checksum-verified with `tools/install_tools.sh` (without it, the scan is skipped locally).
+CI is the binding control. Local hooks are an early warning only; in cloud sessions they usually do not run. Secret scanning (gitleaks) and CodeQL run in CI only. The dependency scan needs Trivy and the duplicate check needs jscpd; install both pinned and checksum-verified with `tools/install_tools.sh` (without them, the two checks are skipped locally).
 
 ## Supply chain and erosion checks
 

@@ -8,6 +8,7 @@ from dogbot.agent import Agent
 from dogbot.api import create_app
 from dogbot.limits import Budget, RateLimit, Trials, client_ip
 from dogbot.sessions import Sessions
+from httpx2 import Response
 from starlette.testclient import TestClient
 
 from tests.test_api import FakeModel
@@ -34,7 +35,7 @@ def api(
     return TestClient(app, base_url="https://testserver", headers=HTTPS_BROWSER)
 
 
-def start(client: TestClient, ip: str = "1.1.1.1"):
+def start(client: TestClient, ip: str = "1.1.1.1") -> Response:
     return client.post("/chat", json={"message": "Hallo"}, headers={"X-Forwarded-For": ip})
 
 
@@ -55,9 +56,9 @@ def test_body_larger_than_the_limit_is_413() -> None:
 def test_rate_limit_per_ip_with_retry_after() -> None:
     model = FakeModel()
     client = api(model, RateLimit(per_ip=((60, 2),), per_day=100))
-    session = {}
+    session: dict[str, str] = {}
 
-    def send(ip: str):
+    def send(ip: str) -> Response:
         body = {"message": "Hallo", **({"session_id": session[ip]} if ip in session else {})}
         response = client.post("/chat", json=body, headers={"X-Forwarded-For": f"6.6.6.6, {ip}"})
         session.setdefault(ip, response.json().get("session_id"))
@@ -125,7 +126,10 @@ def test_a_forged_cookie_counts_as_none(cookie: str) -> None:
 
 def test_a_client_ip_starts_a_limited_number_of_conversations() -> None:
     model, trials = FakeModel(), Trials(limit=(86400, 2))
-    fresh = lambda: api(model, trials=trials)  # noqa: E731  a new browser without cookie
+
+    def fresh() -> TestClient:  # a new browser without cookie
+        return api(model, trials=trials)
+
     assert start(fresh()).is_success and start(fresh()).is_success
     third = start(fresh())
     assert third.status_code == 403 and third.json()["code"] == "trial_over"

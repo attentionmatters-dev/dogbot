@@ -17,8 +17,9 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 KNOWLEDGE_DIR = Path("knowledge")
 FIRST_AID_FILE = Path("tools/knowledge_first_aid.toml")
@@ -34,7 +35,7 @@ INSTINCT_NAMES = {
     "sexualinstinkt": "Sexualinstinkt",
 }
 
-Row = dict[str, object]
+Row = dict[str, Any]
 
 
 class ConversionError(ValueError):
@@ -72,7 +73,7 @@ def name(value: object) -> str:
     return " ".join(re.sub(r"-\n\s*", "", clean(value)).split())
 
 
-def sheet_rows(workbook, sheet: str) -> list[Row]:
+def sheet_rows(workbook: Workbook, sheet: str) -> list[Row]:
     """Return the non-empty rows of a sheet as dicts keyed by column header."""
     rows = workbook[sheet].iter_rows(values_only=True)
     header = [str(h).strip() if h is not None else None for h in next(rows)]
@@ -202,7 +203,7 @@ def render_topics(rows: list[Row], title: str, intro: str) -> str:
     return document(title, intro, body)
 
 
-def convert(workbook, first_aid: dict[str, dict[str, str]]) -> dict[str, str]:
+def convert(workbook: Workbook, first_aid: dict[str, dict[str, str]]) -> dict[str, str]:
     """Return the Markdown files of the knowledge base, keyed by file name."""
     files = {
         "instincts.md": render_topics(
