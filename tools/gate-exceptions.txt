@@ -1,0 +1,5 @@
+# Settings in pyproject.toml that switch a part of the quality gate off, one per line:
+# <setting>  # <reason>. A new entry needs the owner's approval.
+tool.ruff.include  # only Python files; notebooks and other formats are not used
+tool.ruff.lint.per-file-ignores  # one blanket except from before the gate; a change starts a paid run
+tool.mypy.overrides.disable_error_code  # four modules from before the gate; a change starts a paid run
