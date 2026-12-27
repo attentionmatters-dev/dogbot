@@ -29,3 +29,8 @@ updates:
       interval: weekly
     commit-message:
       prefix: build
+    # Only newer builds of the same Python version; a new version is a change of
+    # its own, together with requires-python and CI.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
