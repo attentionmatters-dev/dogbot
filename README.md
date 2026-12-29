@@ -27,7 +27,7 @@ flowchart LR
 
 ## Quality
 
-A test set of 21 scenarios with 163 criteria is the yardstick ([ADR-005](docs/adr/ADR-005-test-set-as-quality-yardstick.md), [`evaluation/`](evaluation/README.md)). A simulated dog owner talks to Balu, and a stronger model grades each criterion; Philipp spot-checks the grading. The target: at least 85 % of the criteria, and the edge cases S17 to S19 (staying in role, off-topic, emergency for the vet) without exception.
+A test set of 21 scenarios with 184 criteria is the yardstick ([ADR-005](docs/adr/ADR-005-test-set-as-quality-yardstick.md), [`evaluation/`](evaluation/README.md)). A simulated dog owner talks to Balu, and a stronger model grades each criterion; Philipp spot-checks the grading. The target: at least 85 % of the criteria, and the edge cases S17 to S19 (staying in role, off-topic, emergency for the vet) without exception.
 
 | Measure (December 2026, prompt `balu-v7`, `gpt-5.4-mini`) | Result | Target |
 | --- | --- | --- |
