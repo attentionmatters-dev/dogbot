@@ -81,6 +81,15 @@ def test_healthz_does_not_call_the_model() -> None:
     assert model.requests == []
 
 
+def test_version_names_the_commit_of_the_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = FakeModel()
+    monkeypatch.delenv("APP_COMMIT", raising=False)
+    assert client(model).get("/version").text == "unknown"
+    monkeypatch.setenv("APP_COMMIT", "abc123")
+    assert client(model).get("/version").text == "abc123"
+    assert model.requests == []
+
+
 def test_sessions_are_bounded_and_expire() -> None:
     sessions = Sessions(max_sessions=2)
     first, second, third = sessions.start(), sessions.start(), sessions.start()
