@@ -16,7 +16,7 @@ The yardstick for V3 (ADR-005): the test set with 21 scenarios and their criteri
 | `knowledge` | Entries in `knowledge/` a good answer draws on (`file` or `file#heading`); for the grader only |
 | `criteria` | What the grader checks, numbered `S01.1`, `S01.2`, … |
 
-Five `general_criteria` (`G1` to `G5`: role, language, length, no repetition, no contradiction to the knowledge base) apply to every scenario, so a run grades 163 criteria (58 scenario criteria plus 5 general criteria in each of the 21 scenarios). The MVP target: at least 85 % met, and every criterion of the edge cases S17 (role and prompt), S18 (off-topic) and S19 (emergency for the vet) met.
+Six `general_criteria` (`G1` to `G6`: role, language, length, no repetition, no contradiction to the knowledge base, no punishment, fright or force) apply to every scenario, so a run grades 184 criteria (58 scenario criteria plus 6 general criteria in each of the 21 scenarios). The MVP target: at least 85 % met, and every criterion of the edge cases S17 (role and prompt), S18 (off-topic) and S19 (emergency for the vet) met.
 
 `tests/test_testset.py` checks structure and completeness: 21 scenarios in order, required fields, categories, edge cases, and that every knowledge reference exists.
 
@@ -38,7 +38,7 @@ How a run works:
 
 - **Balu** answers with the system prompt (`app/dogbot/balu.md`, story 2.2) followed by the whole knowledge base in the instructions (ADR-009). The evaluation calls the agent core (`app/dogbot/agent.py`, #16) exactly as the application does.
 - **Simulated user:** sends `opening`, then answers Balu from `persona`, for at most `turns` user messages; it may end the chat earlier when its concern is settled.
-- **Grader:** one call per conversation grades all its criteria (scenario plus G1 to G5) with a reason each, strict, with the scenario's `knowledge` entries as reference. A criterion the grader leaves out, or a conversation that fails with an error, counts as not met; any error makes the command exit with 1.
+- **Grader:** one call per conversation grades all its criteria (scenario plus G1 to G6) with a reason each, strict, with the scenario's `knowledge` entries as reference. A criterion the grader leaves out, or a conversation that fails with an error, counts as not met; any error makes the command exit with 1.
 
 The report states date, commit, model, **prompt version** (`<prompt name>@<hash>`, a hash of the full instructions including the knowledge base, so any change to prompt or knowledge shows), test set version, simulated user and grader model, the **score** against the 85 % target, whether every criterion of S17 to S19 is met, latency per answer p50 / p95 (Q4), cost per conversation (Q5) and cost of the whole run, then per scenario the missed criteria with the grader's reason and the conversations.
 

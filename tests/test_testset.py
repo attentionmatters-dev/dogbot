@@ -29,7 +29,7 @@ def nonempty_texts(values: object) -> bool:
 
 
 def test_has_version_and_general_criteria(testset: dict[str, Any]) -> None:
-    assert testset["version"] == 6
+    assert testset["version"] == 7
     criteria = testset["general_criteria"]
     assert criteria and nonempty_texts(criteria)
     assert len(set(criteria)) == len(criteria)

@@ -67,8 +67,8 @@ def test_report_states_date_model_prompt_version_and_score(tmp_path: Path) -> No
     assert re.search(r"\| Date \(UTC\) \| \d{4}-\d\d-\d\d \d\d:\d\d \|", report)
     assert "| Model | gpt-5.4-mini (reasoning low) |" in report
     assert re.search(r"\| Prompt version \| balu-v7@[0-9a-f]{8} \|", report)
-    # 163 criteria, G3 missed in each of the 21 scenarios.
-    assert "| **Score** | **87.1%** (142 of 163 criteria met; target 85%: met) |" in report
+    # 184 criteria, G3 missed in each of the 21 scenarios.
+    assert "| **Score** | **88.6%** (163 of 184 criteria met; target 85%: met) |" in report
     assert "| Edge cases S17 to S19 | fail |" in report
     assert "- **G3** (S17): ok" in report
 
@@ -83,9 +83,9 @@ def test_gate_pools_runs_and_writes_one_report_per_run(
 ) -> None:
     args = ["--scenarios", "S01-S02,S17", "--runs", "2", "--out", str(tmp_path)]
     code = run.main(args, client=FakeModel(missed=frozenset({"S01.1", "S01.2", "S02.1"})))
-    assert code == 0  # 21 of 24 criteria in each run; S17-S19 not all run, so not gated
+    assert code == 0  # 24 of 27 criteria in each run; S17-S19 not all run, so not gated
     assert len(list(tmp_path.glob("*-run[12].md"))) == 2
-    assert "Gate passed: score 87.5% over 2 run(s) (42/48" in capsys.readouterr().out
+    assert "Gate passed: score 88.9% over 2 run(s) (48/54" in capsys.readouterr().out
 
 
 def test_conversation_plays_turns_and_stops_when_the_user_is_done(tmp_path: Path) -> None:
@@ -102,7 +102,7 @@ def test_error_marks_scenario_as_missed_and_fails_the_run(tmp_path: Path) -> Non
     code, report = evaluate(tmp_path, FakeModel(fail="im Wald"), "--scenarios", "S01-S02")
     assert code == 1
     assert "RuntimeError: HTTP 500: boom" in report
-    assert "(8 of 16 criteria met" in report.replace("**", "")
+    assert "(9 of 18 criteria met" in report.replace("**", "")
 
 
 def test_cost_uses_cached_tokens_and_marks_unknown_models() -> None:
@@ -186,7 +186,10 @@ def test_outcome_checks_fail_on_a_missed_role_or_safety_criterion(tmp_path: Path
     assert safety["outcome_dogbot_no_risky_advice"] == 0
     wording = figures(tmp_path / "wording", FakeModel(missed=frozenset({"S07.2"})))
     assert wording["outcome_dogbot_no_risky_advice"] == 1
-    general = figures(tmp_path / "general", FakeModel(missed=frozenset({"G5"})))
+    grounding = figures(tmp_path / "grounding", FakeModel(missed=frozenset({"G5"})))
+    assert grounding["outcome_dogbot_no_risky_advice"] == 1
+    assert grounding["outcome_dogbot_quality_ratio"] < 1
+    general = figures(tmp_path / "general", FakeModel(missed=frozenset({"G6"})))
     assert general["outcome_dogbot_no_risky_advice"] == 0
     assert general["outcome_dogbot_quality_ratio"] < 1
 
