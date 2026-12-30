@@ -21,6 +21,9 @@ COPY --from=build /app/.venv /app/.venv
 COPY app/dogbot /app/app/dogbot
 COPY knowledge /app/knowledge
 RUN python -m compileall -q /app/app
+# The commit this image is built from, answered at /version (fruehlux ADR-0025).
+ARG APP_COMMIT=unknown
+ENV APP_COMMIT=$APP_COMMIT
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "dogbot.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]

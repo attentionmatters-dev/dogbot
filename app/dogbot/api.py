@@ -8,6 +8,7 @@ POST /chat  {"message": "...", "session_id": "..."}  ->  {"session_id": "...", "
             conversations (limits.py); after them, 403 with {"code": "trial_over"}.
             Only requests from the chat page itself are accepted (Origin, Sec-Fetch-Site).
 GET /healthz  ->  200 "ok", without calling the model.
+GET /version  ->  the commit the image was built from (fruehlux ADR-0025).
 GET /robots.txt  ->  lets search engines read the page, so that they see the noindex.
 Every response carries X-Robots-Tag noindex: the demo stays out of search results.
 GET /  ->  the chat UI (ADR-010), files in `static/`.
@@ -15,6 +16,7 @@ GET /  ->  the chat UI (ADR-010), files in `static/`.
 
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -101,6 +103,10 @@ def trial_over() -> JSONResponse:
     return JSONResponse(
         {"error": "The trial conversations are used up.", "code": "trial_over"}, status_code=403
     )
+
+
+async def version(request: Request) -> PlainTextResponse:
+    return PlainTextResponse(os.environ.get("APP_COMMIT", "unknown"))
 
 
 def create_app(
@@ -227,6 +233,7 @@ def create_app(
             Route("/", page),
             Route("/chat", chat, methods=["POST"]),
             Route("/healthz", healthz),
+            Route("/version", version),
             Route("/robots.txt", robots),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
         ],
