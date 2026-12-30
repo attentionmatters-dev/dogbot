@@ -26,6 +26,6 @@ Decided with Philipp on 2026-12-29: the project page shows two measured values, 
 
 Two checks stay internal and keep their alarms: stays in role (Q2, S17 and S18 met: `outcome_dogbot_stays_in_role`) and the AI notice on the chat page (Q8, daily probe of the platform), which the law requires.
 
-The weekly run pushes its figures only from `main`, through the job *Push outcome figures*. It needs a Tailscale trust credential for this repository (tag `tag:metrics`) and the repository variables `TAILSCALE_METRICS_CLIENT_ID` and `NAS_TAILNET_ADDRESS` (fruehlux `monitoring/README.md`); without them the job skips the push with a notice.
+A run with a technical failure (a scenario without an answer or a grade) writes no figures; the last ones stay with their date. The weekly run pushes its figures only from `main`, through the job *Push outcome figures*. It needs a Tailscale trust credential for this repository (tag `tag:metrics`) and the repository variables `TAILSCALE_METRICS_CLIENT_ID` and `NAS_TAILNET_ADDRESS` (fruehlux `monitoring/README.md`); without them the job skips the push with a notice.
 
 Usage, latency and cost stay internal (see `docs/quality.md`, *Monitoring in operation*).

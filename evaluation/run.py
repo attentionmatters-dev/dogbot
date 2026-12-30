@@ -127,13 +127,15 @@ def main(argv: list[str] | None = None, client: Client = create_response) -> int
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(summary, "a", encoding="utf-8") as file:
                     file.write(report + "\n")
-    if args.metrics:
+    errors = any(r.error for run in runs for r in run.results)
+    # After a technical failure nothing was measured: without a file the last figures stay
+    # published with their date instead of a failed test.
+    if args.metrics and not errors:
         args.metrics.write_text(prometheus(runs, time.time()), encoding="utf-8")
     passed, line = gate(runs)
     print(line)
     if os.environ.get("GITHUB_ACTIONS"):
         print(f"::{'notice' if passed else 'error'} title=Score gate::{line.replace('%', '%25')}")
-    errors = any(r.error for run in runs for r in run.results)
     if any(budget_exhausted(r.error) for run in runs for r in run.results):
         print(
             "::error title=OpenAI budget exhausted::No credits or a spend limit reached, "

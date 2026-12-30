@@ -1,12 +1,14 @@
 """Basic protection (story 4.3): every limit of the chat API with a simulated model."""
 
 from datetime import date
+from typing import Any
 
 import pytest
 from dogbot import limits
-from dogbot.agent import Agent
+from dogbot.agent import MAX_OUTPUT_TOKENS, Agent
 from dogbot.api import create_app
 from dogbot.limits import Budget, RateLimit, Trials, client_ip
+from dogbot.openai_api import CallFailed
 from dogbot.sessions import Sessions
 from httpx2 import Response
 from starlette.testclient import TestClient
@@ -22,6 +24,9 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+TEXT = {"type": "message", "content": [{"type": "output_text", "text": "Wuff, ich"}]}
 
 
 def api(
@@ -89,7 +94,7 @@ def test_windows_slide_and_the_daily_cap_resets() -> None:
 
 def test_conversation_ends_after_the_turn_limit() -> None:
     model = FakeModel()
-    client = api(model, RateLimit(per_ip=((60, 100),), per_day=100))
+    client = api(model, RateLimit(per_ip=((60, 100),), per_day=100), budget=Budget(per_day=10))
     session_id = client.post("/chat", json={"message": "1"}).json()["session_id"]
     for n in range(2, limits.MAX_TURNS + 1):
         assert client.post("/chat", json={"message": str(n), "session_id": session_id}).is_success
@@ -152,7 +157,7 @@ def test_trials_per_ip_slide_and_store_no_address() -> None:
 
 
 def test_a_failed_first_answer_does_not_use_up_the_trial() -> None:
-    trials, budget = Trials(limit=(86400, 1)), Budget(per_day=0.05)
+    trials, budget = Trials(limit=(86400, 1)), Budget(per_day=limits.UNKNOWN_COST_USD)
     failed = start(api(FakeModel(fail=True), trials=trials, budget=budget))
     assert failed.status_code == 502 and "set-cookie" not in failed.headers
     assert start(api(FakeModel(), trials=trials, budget=budget)).is_success
@@ -160,8 +165,8 @@ def test_a_failed_first_answer_does_not_use_up_the_trial() -> None:
 
 def test_no_model_call_once_the_daily_budget_is_spent() -> None:
     day = [date(2026, 12, 11)]
-    budget = Budget(per_day=0.10, today=lambda: day[0])
-    model = FakeModel()  # reports no usage, so every answer counts as 0.05 USD
+    budget = Budget(per_day=2 * limits.UNKNOWN_COST_USD, today=lambda: day[0])
+    model = FakeModel()  # reports no usage, so every answer counts as the high estimate
     client = api(model, budget=budget, trials=Trials(limit=(86400, 100)))
     assert start(client, "1.1.1.1").is_success
     assert start(api(model, budget=budget), "2.2.2.2").is_success
@@ -185,3 +190,50 @@ def test_client_ip_trusts_only_the_entry_the_ingress_added() -> None:
     assert client_ip("6.6.6.6, 1.2.3.4", "10.0.0.5") == "1.2.3.4"
     assert client_ip(None, "10.0.0.5") == "10.0.0.5"
     assert client_ip(" , ", None) == "unknown"
+
+
+class Failing:
+    """Fails with the given error, or returns the given response."""
+
+    def __init__(self, result: Exception | dict[str, Any]) -> None:
+        self.result = result
+        self.calls = 0
+
+    def __call__(self, body: dict[str, Any]) -> tuple[dict[str, Any], float]:
+        self.calls += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result, 0.1
+
+
+def test_a_call_whose_answer_was_lost_counts_against_the_budget() -> None:
+    budget = Budget(per_day=limits.UNKNOWN_COST_USD)
+    model = Failing(CallFailed("TimeoutError", lost_attempts=1))
+    app = create_app(Agent(), model, Sessions(), budget=budget)
+    client = TestClient(app, base_url="https://testserver", headers=HTTPS_BROWSER)
+    assert start(client).status_code == 502
+    assert start(client).status_code == 429
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"output": [{"type": "message", "content": [{"type": "refusal", "refusal": "no"}]}]},
+        {"output": [], "status": "failed"},
+        {"output": [TEXT], "status": "incomplete"},
+    ],
+)
+def test_an_answer_without_complete_text_is_an_error_that_costs(response: dict[str, Any]) -> None:
+    budget = Budget(per_day=limits.UNKNOWN_COST_USD)
+    model = Failing({**response, "usage": {"input_tokens": 60_000, "output_tokens": 500}})
+    app = create_app(Agent(), model, Sessions(), budget=budget)
+    client = TestClient(app, base_url="https://testserver", headers=HTTPS_BROWSER)
+    failed = start(client)
+    assert failed.status_code == 502 and "set-cookie" not in failed.headers
+    assert start(client).status_code == 429
+
+
+def test_the_reservation_covers_the_longest_answer() -> None:
+    usage = {"input_tokens": 60_000, "output_tokens": MAX_OUTPUT_TOKENS}
+    assert limits.cost("gpt-5.4-mini", usage) <= limits.UNKNOWN_COST_USD
