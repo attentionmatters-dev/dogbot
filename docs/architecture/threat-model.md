@@ -64,7 +64,7 @@ flowchart LR
 
 | Threat | Decision | Mitigation | Evidence |
 | --- | --- | --- | --- |
-| T1 | mitigate | Message at most 1,000 characters and body at most 8 KiB, rate limit per client address, two trial conversations per visitor with at most 10 messages each, a daily budget of 0.50 USD that closes the chat for the day; each request takes its share of the limits before the model call; the OpenAI project limit is the last line. Known limit: counters are in memory, so a restart resets them. | [`limits.py`](../../app/dogbot/limits.py), [`test_limits.py`](../../tests/test_limits.py), [`test_admission.py`](../../tests/test_admission.py), [`test_api.py`](../../tests/test_api.py) |
+| T1 | mitigate | Message at most 1,000 characters and body at most 8 KiB, rate limit per client address, two trial conversations per visitor with at most 10 messages each, a daily budget of 0.50 USD that closes the chat for the day; the public `/model-check` asks OpenAI for free and at most once every two minutes; each request takes its share of the limits before the model call; the OpenAI project limit is the last line. Known limit: counters are in memory, so a restart resets them. | [`limits.py`](../../app/dogbot/limits.py), [`test_limits.py`](../../tests/test_limits.py), [`test_admission.py`](../../tests/test_admission.py), [`test_api.py`](../../tests/test_api.py) |
 | T2 | accept | The origin check stops casual scripts only; the daily budget caps the damage of anything that gets through. Accepted by the owner with the release without login. | [fruehlux ADR-0027](https://github.com/attentionmatters-dev/fruehlux/blob/main/docs/architecture/adr/0027-release-wuffchat-without-login.md), [`api.py`](../../app/dogbot/api.py) |
 | T3 | mitigate | Balu's system prompt sets role and topic; the test set checks leaving the role (S17) and topics without a dog (S18); the model has no tools, so it can only answer, not act; conversations end after 10 messages. Known limit: prompt injection cannot be ruled out, only made unlikely. | [`balu.md`](../../app/dogbot/balu.md), [`testset.toml`](../../evaluation/testset.toml), [`agent.py`](../../app/dogbot/agent.py) |
 | T4 | mitigate | The chat page shows answers with `textContent`, never as HTML; a strict Content-Security-Policy allows only the page's own origin. | [`app.js`](../../app/dogbot/static/app.js), [`api.py`](../../app/dogbot/api.py), [`test_chat_ui.py`](../../tests/test_chat_ui.py) |
@@ -79,5 +79,5 @@ flowchart LR
 
 ## 4. Did we do a good job?
 
-- **Last review:** 2026-12-20, reason: first version of the model; the security reports from V2 under `.CLAUDE_CONTENT/` were checked, and what still applies is covered by T1, T4, T5 and T6.
+- **Last review:** 2026-12-30, reason: public endpoint `/model-check` (T1, #125); before that, 2026-12-20, first version of the model; the security reports from V2 under `.CLAUDE_CONTENT/` were checked, and what still applies is covered by T1, T4, T5 and T6.
 - **Pull requests** answer: "Does this change the threat model?"
