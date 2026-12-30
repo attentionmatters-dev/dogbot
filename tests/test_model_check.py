@@ -105,3 +105,9 @@ def test_fetch_sends_the_key_to_the_models_entry(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     model_check.fetch_model("some-model")
     assert sent == [("GET", "https://api.openai.com/v1/models/some-model", "Bearer test-key")]
+
+
+def test_a_key_that_no_header_can_hold_is_not_logged(caplog: pytest.LogCaptureFixture) -> None:
+    openai = FakeOpenAI(ValueError("Invalid header value b'Bearer sk-secret'"))
+    assert client(openai).get("/model-check").status_code == 503
+    assert "ValueError" in caplog.text and "sk-secret" not in caplog.text

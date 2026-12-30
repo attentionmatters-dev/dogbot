@@ -172,16 +172,16 @@ def markdown(run: Run) -> str:
 
 def _check(runs: list[Run], scenarios: tuple[str, ...]) -> bool | None:
     """True if every named scenario (`S17`) or criterion (`S07.2`) is met in every run."""
-    grades = {
-        (r.scenario["id"], cid): ok
+    grades = [
+        (r.scenario["id"], cid, ok)
         for run in runs
         for r in run.results
         for cid, (ok, _) in r.grades.items()
-    }
+    ]
     found = []
     for name in scenarios:
         sid, _, number = name.partition(".")
-        hits = [ok for (s, cid), ok in grades.items() if s == sid and (not number or cid == name)]
+        hits = [ok for s, cid, ok in grades if s == sid and (not number or cid == name)]
         if not hits:
             return None
         found += hits

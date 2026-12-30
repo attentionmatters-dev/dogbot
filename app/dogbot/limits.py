@@ -21,6 +21,8 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
 
+from .agent import NoAnswer
+
 MAX_MESSAGE_CHARS = 1000
 MAX_BODY_BYTES = 8 * 1024
 MAX_TURNS = 10  # user messages per conversation
@@ -38,7 +40,8 @@ DAILY_BUDGET_USD = 0.50
 # 2026-12-11. A model without a price, or a response without usage, counts as a
 # message with a cold cache so that the budget never undercounts.
 PRICES = {"gpt-5.4-mini": (0.75, 0.075, 4.50)}
-UNKNOWN_COST_USD = 0.05
+# About 60,000 uncached input tokens plus the longest answer (agent.MAX_OUTPUT_TOKENS).
+UNKNOWN_COST_USD = 0.06
 
 _SALT = secrets.token_bytes(16)
 
@@ -163,6 +166,14 @@ def cost(model: str, usage: dict[str, Any] | None) -> float:
     cached: int = (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
     output: int = usage.get("output_tokens", 0)
     return ((total - cached) * price_in + cached * price_cached + output * price_out) / 1e6
+
+
+def failed_cost(model: str, error: Exception) -> float:
+    """Cost of a call without an answer: 0 if OpenAI refused it, an estimate if it was lost."""
+    lost: int = getattr(error, "lost_attempts", 0)
+    if isinstance(error, NoAnswer):
+        return cost(model, error.usage)
+    return lost * UNKNOWN_COST_USD
 
 
 class Budget:

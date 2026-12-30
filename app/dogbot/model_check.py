@@ -7,7 +7,6 @@ reports it only for a real answer, which the log line "model call failed" covers
 """
 
 import logging
-import os
 import threading
 import time
 import urllib.error
@@ -17,6 +16,8 @@ from collections.abc import Callable
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
+
+from .openai_api import api_key
 
 log = logging.getLogger("dogbot")
 
@@ -28,7 +29,7 @@ CACHE_SECONDS = 120
 
 def fetch_model(model: str) -> None:
     """Raises an OSError if OpenAI does not return the model's entry for the key in use."""
-    headers = {"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"}
+    headers = {"Authorization": f"Bearer {api_key()}"}
     request = urllib.request.Request(URL + model, headers=headers)
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS):
         pass
@@ -65,7 +66,8 @@ class ModelCheck:
     def _ask(self) -> bool:
         try:
             self.fetch(self.model)
-        except (OSError, KeyError) as exc:  # KeyError: no key in the environment
+        # KeyError: no key in the environment; ValueError: a key no header can hold
+        except (OSError, KeyError, ValueError) as exc:
             # Status or error type only: the response text may quote the key.
             status = exc.code if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
             log.warning("model check failed: %s", status)

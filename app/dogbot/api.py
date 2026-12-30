@@ -82,6 +82,11 @@ class ResponseHeaders:
         await self.app(scope, receive, tagged)
 
 
+def chat_client(body: dict[str, Any]) -> tuple[dict[str, Any], float]:
+    """A visitor waits for the answer: fewer attempts and less time than in the evaluation."""
+    return create_response(body, attempts=2, timeout=60)
+
+
 def error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
@@ -114,7 +119,7 @@ async def version(request: Request) -> PlainTextResponse:
 
 def create_app(
     agent: Agent | None = None,
-    client: Client = create_response,
+    client: Client = chat_client,
     sessions: Sessions | None = None,
     rate: limits.RateLimit | None = None,
     trials: limits.Trials | None = None,
@@ -201,9 +206,10 @@ def create_app(
         try:
             answer = await run_in_threadpool(agent.answer, history + turn, client)
             new_items = turn + answer.output
-            spent = limits.cost(agent.model, answer.usage)
+            lost = answer.lost_attempts * limits.UNKNOWN_COST_USD
+            spent = limits.cost(agent.model, answer.usage) + lost
         except Exception as exc:  # noqa: BLE001 the model call failed; the session stays as it was
-            spent = 0.0
+            spent = limits.failed_cost(agent.model, exc)
             log.error("model call failed: %s", type(exc).__name__)
             return error(502, "Balu cannot answer right now. Please try again later.")
         finally:

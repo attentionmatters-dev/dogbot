@@ -1,5 +1,6 @@
 """Admission to the chat: limits hold for unusual, invalid and simultaneous requests."""
 
+import http.client
 import io
 import threading
 import urllib.error
@@ -9,7 +10,7 @@ from email.message import Message
 from typing import Any
 
 import pytest
-from dogbot import openai_api
+from dogbot import limits, openai_api
 from dogbot.limits import Budget, RateLimit, Trials
 
 from tests.test_api import FakeModel
@@ -58,7 +59,11 @@ def test_simultaneous_first_messages_stay_within_the_trials() -> None:
 
 def test_simultaneous_messages_stay_within_the_budget() -> None:
     model, trials = SlowModel(3), Trials(limit=(86400, 100))
-    assert at_once(model, 3, trials=trials, budget=Budget(per_day=0.05)) == [200, 429, 429]
+    assert at_once(model, 3, trials=trials, budget=Budget(per_day=limits.UNKNOWN_COST_USD)) == [
+        200,
+        429,
+        429,
+    ]
     assert len(model.requests) == 1
 
 
@@ -73,7 +78,7 @@ def test_a_refused_request_does_not_count_against_the_day(body: str) -> None:
 
 
 def test_a_refusal_for_the_day_gives_trial_and_session_back() -> None:
-    budget, trials = Budget(per_day=0.05), Trials(limit=(86400, 2))
+    budget, trials = Budget(per_day=limits.UNKNOWN_COST_USD), Trials(limit=(86400, 2))
     client = api(FakeModel(), trials=trials, budget=budget)
     session_id = start(client).json()["session_id"]
     follow_up = {"message": "Und?", "session_id": session_id}
@@ -104,3 +109,46 @@ def test_an_authentication_error_repeats_no_provider_text(
     with pytest.raises(RuntimeError) as caught:
         openai_api.create_response({})
     assert str(caught.value) == f"HTTP {status}: invalid_api_key"
+
+
+def replies(monkeypatch: pytest.MonkeyPatch, *results: Exception | bytes) -> list[Any]:
+    """OpenAI answers one call after the other with these results; no waiting in between."""
+    calls: list[Any] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> io.BytesIO:
+        result = results[len(calls)]
+        calls.append(request)
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(result)
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test\n")
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("error", "lost"),
+    [
+        (urllib.error.HTTPError("", 503, "", Message(), io.BytesIO(b"<html>")), 0),
+        (urllib.error.HTTPError("", 503, "", Message(), io.BytesIO(b'{"error": "text"}')), 0),
+        (urllib.error.URLError("no route"), 0),
+        (http.client.RemoteDisconnected(""), 1),
+        (TimeoutError(), 1),
+    ],
+)
+def test_a_short_disturbance_is_bridged(
+    monkeypatch: pytest.MonkeyPatch, error: Exception, lost: int
+) -> None:
+    calls = replies(monkeypatch, error, b'{"output": []}')
+    response, _ = openai_api.create_response({})
+    assert response["lost_attempts"] == lost and len(calls) == 2
+    assert calls[0].get_header("Authorization") == "Bearer test"
+
+
+def test_lost_attempts_are_reported_with_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    replies(monkeypatch, TimeoutError(), b"{broken")
+    with pytest.raises(openai_api.CallFailed) as caught:
+        openai_api.create_response({}, attempts=2)
+    assert caught.value.lost_attempts == 2

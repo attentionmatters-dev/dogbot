@@ -79,5 +79,5 @@ flowchart LR
 
 ## 4. Did we do a good job?
 
-- **Last review:** 2026-12-30, reason: public endpoint `/model-check` (T1, #125); before that, 2026-12-20, first version of the model; the security reports from V2 under `.CLAUDE_CONTENT/` were checked, and what still applies is covered by T1, T4, T5 and T6.
+- **Last review:** 2026-12-30, reason: public endpoint `/model-check` (T1, #125); before that, 2026-12-20, first version of the model; the security reports from V2 (tag `v2-final`) were checked, and what still applies is covered by T1, T4, T5 and T6.
 - **Pull requests** answer: "Does this change the threat model?"

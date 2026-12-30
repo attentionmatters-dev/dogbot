@@ -7,7 +7,8 @@ from typing import Any
 
 import pytest
 
-from evaluation import knowledge, run
+from evaluation import knowledge, report, run
+from evaluation.conversation import Result
 from evaluation.cost import Usage
 from evaluation.prompts import END
 
@@ -201,3 +202,18 @@ def test_outcome_checks_are_left_out_when_their_scenarios_did_not_run(tmp_path: 
     text = path.read_text(encoding="utf-8")
     assert "outcome_dogbot_quality_ratio" in text
     assert "stays_in_role" not in text and "no_risky_advice" not in text
+
+
+def test_a_missed_criterion_counts_whatever_run_it_is_in() -> None:
+    def played(met: bool) -> report.Run:
+        result = Result({"id": "S19"}, grades={"S19.1": (met, "x")})
+        return report.Run("d", "c", 1, "m", "low", "p", "s", "g", [result])
+
+    assert report._check([played(False), played(True)], ("S19.1",)) is False
+
+
+def test_a_technical_failure_publishes_no_figures(tmp_path: Path) -> None:
+    path = tmp_path / "figures.prom"
+    args = ["--scenarios", "smoke", "--out", str(tmp_path), "--metrics", str(path)]
+    assert run.main(args, client=FakeModel(fail=" ")) == 1
+    assert not path.exists()
