@@ -8,6 +8,8 @@ POST /chat  {"message": "...", "session_id": "..."}  ->  {"session_id": "...", "
             conversations (limits.py); after them, 403 with {"code": "trial_over"}.
             Only requests from the chat page itself are accepted (Origin, Sec-Fetch-Site).
 GET /healthz  ->  200 "ok", without calling the model.
+GET /model-check  ->  200 "ok" if OpenAI offers the model for the key in use, else 503; free of
+            charge and cached (model_check.py).
 GET /version  ->  the commit the image was built from (fruehlux ADR-0025).
 GET /robots.txt  ->  lets search engines read the page, so that they see the noindex.
 Every response carries X-Robots-Tag noindex: the demo stays out of search results.
@@ -31,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import limits
 from .agent import Agent
+from .model_check import ModelCheck
 from .openai_api import Client, create_response
 from .sessions import Busy, Sessions
 
@@ -116,12 +119,14 @@ def create_app(
     rate: limits.RateLimit | None = None,
     trials: limits.Trials | None = None,
     budget: limits.Budget | None = None,
+    model_check: ModelCheck | None = None,
 ) -> Starlette:
     agent = agent or Agent()
     sessions = Sessions() if sessions is None else sessions
     rate = rate or limits.RateLimit()
     trials = trials or limits.Trials()
     budget = budget or limits.Budget()
+    model_check = model_check or ModelCheck(agent.model)
     resting = "Balu is resting for today; please come back tomorrow."
 
     async def chat(request: Request) -> JSONResponse:
@@ -233,6 +238,7 @@ def create_app(
             Route("/", page),
             Route("/chat", chat, methods=["POST"]),
             Route("/healthz", healthz),
+            Route("/model-check", model_check.endpoint),
             Route("/version", version),
             Route("/robots.txt", robots),
             Mount("/static", StaticFiles(directory=STATIC), name="static"),
