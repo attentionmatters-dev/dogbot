@@ -65,7 +65,6 @@ jobs:
     outputs:
       figures: ${{ steps.figures.outputs.figures }}
     env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SCENARIOS: ${{ inputs.scenarios || 'smoke' }}
       BALU_MODEL: ${{ inputs.model || 'gpt-5.4-mini' }}
       RUNS: ${{ inputs.runs || '1' }}
@@ -75,10 +74,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - name: Install dependencies
-        run: uv sync --locked
+        with:
+          version: "0.13.4"
+          enable-cache: false
+      # The evaluation needs the standard library only, so no package is installed.
+      - name: Install Python
+        run: uv python install
       - name: Run evaluation
-        run: uv run python -m evaluation.run
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PYTHONPATH: app
+        run: uv run --no-project python -m evaluation.run
       - name: Keep the outcome figures
         id: figures
         if: always()
