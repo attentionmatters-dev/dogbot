@@ -1,6 +1,7 @@
 # DogBot (WuffChat)
 
 [![CI](https://github.com/attentionmatters-dev/dogbot/actions/workflows/ci.yml/badge.svg)](https://github.com/attentionmatters-dev/dogbot/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/attentionmatters-dev/dogbot/badge)](https://scorecard.dev/viewer/?uri=github.com/attentionmatters-dev/dogbot)
 
 A chat in which the dog **Balu** explains a dog's behaviour from the dog's point of view. Balu explains behaviour through four instincts (hunting, territorial, pack, sexual), based on the training content of Philipp Kemper, who writes the knowledge base. The public name is WuffChat; Balu speaks German.
 
